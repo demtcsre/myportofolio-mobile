@@ -1,6 +1,12 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:myportofolio_mobile/models/experience.dart';
+import 'package:myportofolio_mobile/screens/experience_list_screen.dart';
+import 'package:myportofolio_mobile/services/api_client.dart';
+import 'package:myportofolio_mobile/services/auth_state.dart';
 import 'package:myportofolio_mobile/validators.dart';
+import 'package:myportofolio_mobile/widgets/auth_guard.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
+import 'package:provider/provider.dart';
 
 class ExperienceFormPage extends StatefulWidget {
   const ExperienceFormPage({super.key});
@@ -32,6 +38,7 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
   String _thumbnail = "";
   DateTime? _startedAt;
   DateTime? _endedAt;
+  bool _isSubmitting = false;
 
   // Controller untuk menampilkan tanggal hasil showDatePicker() di field.
   final _startedController = TextEditingController();
@@ -52,6 +59,124 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
       initialDate: initial ?? DateTime.now(),
       firstDate: DateTime(1900),
       lastDate: DateTime(2100),
+    );
+  }
+
+  void _showSnackBar(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    if (!await ensureLoggedIn(context) || !mounted) return;
+    final auth = context.read<AuthState>();
+    final api = context.read<ApiClient>();
+    setState(() {
+      _isSubmitting = true;
+    });
+    try {
+      // trim() seperti CharField Django; thumbnail kosong dikirim null.
+      final thumbnail = _thumbnail.trim();
+      final created = await api.createExperience(
+        Experience(
+          title: _title.trim(),
+          organization: _organization.trim(),
+          description: _description.trim(),
+          category: _category,
+          thumbnail: thumbnail.isEmpty ? null : thumbnail,
+          startedAt: _startedAt!,
+          endedAt: _endedAt,
+        ),
+        token: auth.token!,
+      );
+      if (!mounted) return;
+      _showSuccessDialog(created);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (e.isTokenRejected) {
+        await auth.logout();
+        if (!mounted) return;
+        _showSnackBar('Sesi berakhir, silakan login ulang.');
+        await ensureLoggedIn(context);
+      } else {
+        _showSnackBar('Gagal menyimpan pengalaman (${e.statusCode}).');
+      }
+    } catch (_) {
+      if (mounted) _showSnackBar('Tidak dapat terhubung ke server.');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
+    }
+  }
+
+  void _resetForm() {
+    _formKey.currentState!.reset();
+    _startedController.clear();
+    _endedController.clear();
+    // reset() tidak memanggil onChanged, jadi variabel dikosongkan manual.
+    setState(() {
+      _title = "";
+      _organization = "";
+      _description = "";
+      _category = 'full-time';
+      _thumbnail = "";
+      _startedAt = null;
+      _endedAt = null;
+    });
+  }
+
+  void _showSuccessDialog(Experience experience) {
+    final endedAt = experience.endedAt;
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Pengalaman berhasil ditambahkan!'),
+          content: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Judul: ${experience.title}'),
+                Text('Organisasi: ${experience.organization}'),
+                Text('Deskripsi: ${experience.description}'),
+                Text('Kategori: ${_categories[experience.category]}'),
+                Text('Thumbnail: ${experience.thumbnail ?? '-'}'),
+                Text('Mulai: ${_formatDate(experience.startedAt)}'),
+                Text(
+                  'Selesai: ${endedAt == null ? 'Masih berjalan' : _formatDate(endedAt)}',
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              child: const Text('OK'),
+              onPressed: () {
+                Navigator.pop(dialogContext);
+                _resetForm();
+              },
+            ),
+            // Daftar dimuat ulang dari API, jadi entri baru langsung muncul.
+            TextButton(
+              child: const Text('Lihat Daftar'),
+              onPressed: () {
+                Navigator.pop(dialogContext);
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const ExperienceListScreen(),
+                  ),
+                );
+              },
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -284,56 +409,7 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
                     style: ButtonStyle(
                       backgroundColor: WidgetStateProperty.all(Colors.indigo),
                     ),
-                    onPressed: () {
-                      if (_formKey.currentState!.validate()) {
-                        showDialog(
-                          context: context,
-                          builder: (context) {
-                            return AlertDialog(
-                              title: const Text(
-                                'Pengalaman berhasil ditambahkan!',
-                              ),
-                              content: SingleChildScrollView(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    // trim() seperti CharField Django.
-                                    Text('Judul: ${_title.trim()}'),
-                                    Text('Organisasi: ${_organization.trim()}'),
-                                    Text('Deskripsi: ${_description.trim()}'),
-                                    Text('Kategori: ${_categories[_category]}'),
-                                    Text('Thumbnail: ${_thumbnail.trim()}'),
-                                    Text('Mulai: ${_formatDate(_startedAt!)}'),
-                                    Text(
-                                      'Selesai: ${_endedAt == null ? 'Masih berjalan' : _formatDate(_endedAt!)}',
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              actions: [
-                                TextButton(
-                                  child: const Text('OK'),
-                                  onPressed: () {
-                                    Navigator.pop(context);
-                                    _formKey.currentState!.reset();
-                                    // reset() tidak memanggil onChanged, jadi variabel dikosongkan manual.
-                                    setState(() {
-                                      _title = "";
-                                      _organization = "";
-                                      _description = "";
-                                      _category = 'full-time';
-                                      _thumbnail = "";
-                                      _startedAt = null;
-                                      _endedAt = null;
-                                    });
-                                  },
-                                ),
-                              ],
-                            );
-                          },
-                        );
-                      }
-                    },
+                    onPressed: _isSubmitting ? null : _submit,
                     child: const Text(
                       "Save",
                       style: TextStyle(color: Colors.white),

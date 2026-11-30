@@ -636,7 +636,9 @@ Widget buildApp({
       );
     }
     log?.add(request);
-    if (path == '/api/v1/projects/' || path == '/api/v1/achievements/') {
+    if (path == '/api/v1/projects/' ||
+        path == '/api/v1/achievements/' ||
+        path == '/api/v1/experiences/') {
       if (createStatus == 401 || createStatus == 403) {
         return http.Response('{"detail":"Invalid token."}', createStatus);
       }

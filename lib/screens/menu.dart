@@ -12,6 +12,7 @@ class MyHomePage extends StatelessWidget {
   final List<ItemHomepage> items = [
     ItemHomepage("Lihat Proyek", Icons.folder, Colors.blue),
     ItemHomepage("Tambah Proyek", Icons.add_circle, Colors.green),
+    ItemHomepage("Lihat Pengalaman", Icons.work_history, Colors.brown),
     ItemHomepage("Tambah Pengalaman", Icons.work, Colors.orange),
     ItemHomepage("Lihat Pencapaian", Icons.military_tech, Colors.teal),
     ItemHomepage("Tambah Pencapaian", Icons.emoji_events, Colors.purple),
