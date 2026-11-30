@@ -35,7 +35,7 @@ class MyHomePage extends StatelessWidget {
       // Drawer menu untuk navigasi antarhalaman.
       drawer: const LeftDrawer(),
       // Body halaman utama dengan padding di sekelilingnya; bisa di-scroll
-      // agar enam kartu tidak meluap di layar pendek atau lebar.
+      // agar tujuh kartu tidak meluap di layar pendek atau lebar.
       body: SingleChildScrollView(
         child: Padding(
           padding: const EdgeInsets.all(16.0),
