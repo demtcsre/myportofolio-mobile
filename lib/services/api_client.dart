@@ -12,6 +12,12 @@ class ApiException implements Exception {
   final int statusCode;
   final String message;
 
+  // Token dicabut: DRF membalas 401, atau 403 "Invalid token." karena
+  // SessionAuthentication ada di urutan pertama pada backend.
+  bool get isTokenRejected =>
+      statusCode == 401 ||
+      (statusCode == 403 && message.contains('Invalid token'));
+
   @override
   String toString() => 'ApiException($statusCode): $message';
 }

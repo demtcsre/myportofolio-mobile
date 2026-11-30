@@ -1,6 +1,13 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:myportofolio_mobile/models/achievement.dart';
+import 'package:myportofolio_mobile/screens/achievement_detail_screen.dart';
+import 'package:myportofolio_mobile/screens/achievement_list_screen.dart';
+import 'package:myportofolio_mobile/services/api_client.dart';
+import 'package:myportofolio_mobile/services/auth_state.dart';
 import 'package:myportofolio_mobile/validators.dart';
+import 'package:myportofolio_mobile/widgets/auth_guard.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
+import 'package:provider/provider.dart';
 
 class AchievementFormPage extends StatefulWidget {
   const AchievementFormPage({super.key});
@@ -12,11 +19,12 @@ class AchievementFormPage extends StatefulWidget {
 class _AchievementFormPageState extends State<AchievementFormPage> {
   final _formKey = GlobalKey<FormState>();
 
-  // Field mengikuti model Achievement di Django.
+  // Field mengikuti AchievementSerializer di Django.
   String _title = "";
   String _organizer = "";
   DateTime? _awardedAt;
   String _certificate = "";
+  bool _isSubmitting = false;
 
   // Controller untuk menampilkan tanggal hasil showDatePicker() di field.
   final _awardedController = TextEditingController();
@@ -27,7 +35,110 @@ class _AchievementFormPageState extends State<AchievementFormPage> {
     super.dispose();
   }
 
-  String _formatDate(DateTime date) => date.toIso8601String().substring(0, 10);
+  void _showSnackBar(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    if (!await ensureLoggedIn(context) || !mounted) return;
+    final auth = context.read<AuthState>();
+    final api = context.read<ApiClient>();
+    setState(() {
+      _isSubmitting = true;
+    });
+    try {
+      // trim() seperti CharField Django; sertifikat kosong dikirim null.
+      final certificate = _certificate.trim();
+      final created = await api.createAchievement(
+        Achievement(
+          title: _title.trim(),
+          organizer: _organizer.trim(),
+          awardedAt: _awardedAt!,
+          certificate: certificate.isEmpty ? null : certificate,
+        ),
+        token: auth.token!,
+      );
+      if (!mounted) return;
+      _showSuccessDialog(created);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (e.isTokenRejected) {
+        await auth.logout();
+        if (!mounted) return;
+        _showSnackBar('Sesi berakhir, silakan login ulang.');
+        await ensureLoggedIn(context);
+      } else {
+        _showSnackBar('Gagal menyimpan pencapaian (${e.statusCode}).');
+      }
+    } catch (_) {
+      if (mounted) _showSnackBar('Tidak dapat terhubung ke server.');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
+    }
+  }
+
+  void _resetForm() {
+    _formKey.currentState!.reset();
+    _awardedController.clear();
+    // reset() tidak memanggil onChanged, jadi variabel dikosongkan manual.
+    setState(() {
+      _title = "";
+      _organizer = "";
+      _awardedAt = null;
+      _certificate = "";
+    });
+  }
+
+  void _showSuccessDialog(Achievement achievement) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Pencapaian berhasil ditambahkan!'),
+          content: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Judul: ${achievement.title}'),
+                Text('Penyelenggara: ${achievement.organizer}'),
+                Text('Tanggal: ${formatDate(achievement.awardedAt)}'),
+                Text('Sertifikat: ${achievement.certificate ?? '-'}'),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              child: const Text('OK'),
+              onPressed: () {
+                Navigator.pop(dialogContext);
+                _resetForm();
+              },
+            ),
+            // Daftar dimuat ulang dari API, jadi entri baru langsung muncul.
+            TextButton(
+              child: const Text('Lihat Daftar'),
+              onPressed: () {
+                Navigator.pop(dialogContext);
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const AchievementListScreen(),
+                  ),
+                );
+              },
+            ),
+          ],
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -121,7 +232,7 @@ class _AchievementFormPageState extends State<AchievementFormPage> {
                     if (picked != null) {
                       setState(() {
                         _awardedAt = picked;
-                        _awardedController.text = _formatDate(picked);
+                        _awardedController.text = formatDate(picked);
                       });
                     }
                   },
@@ -164,50 +275,7 @@ class _AchievementFormPageState extends State<AchievementFormPage> {
                     style: ButtonStyle(
                       backgroundColor: WidgetStateProperty.all(Colors.indigo),
                     ),
-                    onPressed: () {
-                      if (_formKey.currentState!.validate()) {
-                        showDialog(
-                          context: context,
-                          builder: (context) {
-                            return AlertDialog(
-                              title: const Text(
-                                'Pencapaian berhasil ditambahkan!',
-                              ),
-                              content: SingleChildScrollView(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    // trim() seperti CharField Django.
-                                    Text('Judul: ${_title.trim()}'),
-                                    Text('Penyelenggara: ${_organizer.trim()}'),
-                                    Text(
-                                      'Tanggal: ${_formatDate(_awardedAt!)}',
-                                    ),
-                                    Text('Sertifikat: ${_certificate.trim()}'),
-                                  ],
-                                ),
-                              ),
-                              actions: [
-                                TextButton(
-                                  child: const Text('OK'),
-                                  onPressed: () {
-                                    Navigator.pop(context);
-                                    _formKey.currentState!.reset();
-                                    // reset() tidak memanggil onChanged, jadi variabel dikosongkan manual.
-                                    setState(() {
-                                      _title = "";
-                                      _organizer = "";
-                                      _awardedAt = null;
-                                      _certificate = "";
-                                    });
-                                  },
-                                ),
-                              ],
-                            );
-                          },
-                        );
-                      }
-                    },
+                    onPressed: _isSubmitting ? null : _submit,
                     child: const Text(
                       "Save",
                       style: TextStyle(color: Colors.white),

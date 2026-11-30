@@ -62,6 +62,8 @@ class ItemCard extends StatelessWidget {
               ),
             );
           } else if (item.name == "Tambah Pencapaian") {
+            // Tambah pencapaian butuh login karena dikirim ke API.
+            if (!await ensureLoggedIn(context) || !context.mounted) return;
             Navigator.push(
               context,
               MaterialPageRoute(

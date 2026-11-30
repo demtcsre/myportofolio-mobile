@@ -94,8 +94,9 @@ class LeftDrawer extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.emoji_events_outlined),
             title: const Text('Add Achievement'),
-            // Navigasi ke halaman tambah pencapaian.
-            onTap: () {
+            // Tambah pencapaian butuh login karena dikirim ke API.
+            onTap: () async {
+              if (!await ensureLoggedIn(context) || !context.mounted) return;
               Navigator.pushReplacement(
                 context,
                 MaterialPageRoute(

@@ -397,6 +397,64 @@ void main() {
     expect(find.text('Retry'), findsOneWidget);
   });
 
+  testWidgets('Tambah Pencapaian asks for login first', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(buildApp(token: null));
+    await openCard(tester, 'Tambah Pencapaian');
+    expect(find.text('Add Achievement Form'), findsNothing);
+    expect(find.widgetWithText(ElevatedButton, 'Login'), findsOneWidget);
+  });
+
+  testWidgets('Achievement Save posts with token, 401 logs out to login', (
+    WidgetTester tester,
+  ) async {
+    final log = <http.Request>[];
+    await tester.pumpWidget(buildApp(log: log, createStatus: 401));
+    await openCard(tester, 'Tambah Pencapaian');
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Judul Pencapaian'),
+      ' Juara 1 CTF ',
+    );
+    await pickDay(
+      tester,
+      find.widgetWithText(TextFormField, 'Tanggal Diraih'),
+      15,
+    );
+    await tapSave(tester);
+
+    final post = log.first;
+    expect(post.url.path, '/api/v1/achievements/');
+    expect(post.headers['Authorization'], 'Token test-token');
+    expect(jsonDecode(post.body), {
+      'title': 'Juara 1 CTF',
+      'organizer': '',
+      'awarded_at': dayOfThisMonth(15),
+      'certificate': null,
+    });
+    expect(log.last.url.path, '/api/v1/auth/logout/');
+    expect(find.widgetWithText(ElevatedButton, 'Login'), findsOneWidget);
+  });
+
+  testWidgets('Achievement Save shows error SnackBar on other failures', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(buildApp(createStatus: 400));
+    await openCard(tester, 'Tambah Pencapaian');
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Judul Pencapaian'),
+      'Juara 1 CTF',
+    );
+    await pickDay(
+      tester,
+      find.widgetWithText(TextFormField, 'Tanggal Diraih'),
+      15,
+    );
+    await tapSave(tester);
+    expect(find.text('Gagal menyimpan pencapaian (400).'), findsOneWidget);
+    expect(find.text('Add Achievement Form'), findsOneWidget);
+  });
+
   testWidgets('Save sends the project with the token, revoked token logs out', (
     WidgetTester tester,
   ) async {
@@ -578,9 +636,9 @@ Widget buildApp({
       );
     }
     log?.add(request);
-    if (path == '/api/v1/projects/') {
-      if (createStatus == 403) {
-        return http.Response('{"detail":"Invalid token."}', 403);
+    if (path == '/api/v1/projects/' || path == '/api/v1/achievements/') {
+      if (createStatus == 401 || createStatus == 403) {
+        return http.Response('{"detail":"Invalid token."}', createStatus);
       }
       final body = jsonDecode(request.body) as Map<String, dynamic>;
       return http.Response(jsonEncode({...body, 'id': 'new'}), createStatus);

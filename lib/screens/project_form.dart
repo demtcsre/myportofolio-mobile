@@ -53,12 +53,7 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
       _showSuccessDialog(created);
     } on ApiException catch (e) {
       if (!mounted) return;
-      // Token dicabut: DRF membalas 401, atau 403 "Invalid token." karena
-      // SessionAuthentication ada di urutan pertama pada backend.
-      final tokenRejected =
-          e.statusCode == 401 ||
-          (e.statusCode == 403 && e.message.contains('Invalid token'));
-      if (tokenRejected) {
+      if (e.isTokenRejected) {
         await auth.logout();
         if (!mounted) return;
         _showSnackBar('Sesi berakhir, silakan login ulang.');
