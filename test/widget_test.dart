@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 
 import 'package:myportofolio_mobile/main.dart';
 import 'package:myportofolio_mobile/models/achievement.dart';
+import 'package:myportofolio_mobile/models/experience.dart';
 import 'package:myportofolio_mobile/models/project.dart';
 import 'package:myportofolio_mobile/services/api_client.dart';
 import 'package:myportofolio_mobile/validators.dart';
@@ -455,6 +456,102 @@ void main() {
     expect(find.text('Add Achievement Form'), findsOneWidget);
   });
 
+  testWidgets('Lihat Pengalaman lists experiences publicly and opens detail', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(buildApp(token: null));
+    await openCard(tester, 'Lihat Pengalaman');
+    expect(find.text('Asisten Dosen DDP1'), findsOneWidget);
+    expect(
+      find.text('Fakultas Ilmu Komputer · Part-time · 2026-09-01 – sekarang'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Asisten Dosen DDP1'));
+    await tester.pumpAndSettle();
+    expect(find.text('Part-time'), findsOneWidget);
+    expect(find.text('Organisasi: Fakultas Ilmu Komputer'), findsOneWidget);
+    expect(find.text('Periode: 2026-09-01 – sekarang'), findsOneWidget);
+    expect(find.text('Mengajar lab DDP1'), findsOneWidget);
+    expect(find.text('Thumbnail: -'), findsOneWidget);
+  });
+
+  testWidgets('Experience list shows empty message', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(buildApp(experiences: []));
+    await openCard(tester, 'Lihat Pengalaman');
+    expect(find.text('No experiences found.'), findsOneWidget);
+  });
+
+  testWidgets('Experience list shows retry when the API fails', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(buildApp(listStatus: 500));
+    await openCard(tester, 'Lihat Pengalaman');
+    expect(find.text('Retry'), findsOneWidget);
+  });
+
+  testWidgets('Tambah Pengalaman asks for login first', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(buildApp(token: null));
+    await openCard(tester, 'Tambah Pengalaman');
+    expect(find.text('Add Experience Form'), findsNothing);
+    expect(find.widgetWithText(ElevatedButton, 'Login'), findsOneWidget);
+  });
+
+  testWidgets('Experience Save posts with token, 401 logs out to login', (
+    WidgetTester tester,
+  ) async {
+    final log = <http.Request>[];
+    await tester.pumpWidget(buildApp(log: log, createStatus: 401));
+    await openCard(tester, 'Tambah Pengalaman');
+    await fillExperienceForm(tester);
+    await tapSave(tester);
+
+    final post = log.first;
+    expect(post.url.path, '/api/v1/experiences/');
+    expect(post.headers['Authorization'], 'Token test-token');
+    expect(jsonDecode(post.body), {
+      'title': 'Asisten Dosen DDP1',
+      'organization': '',
+      'description': 'Mengajar lab',
+      'category': 'full-time',
+      'thumbnail': null,
+      'started_at': dayOfThisMonth(10),
+      'ended_at': null,
+    });
+    expect(log.last.url.path, '/api/v1/auth/logout/');
+    expect(find.widgetWithText(ElevatedButton, 'Login'), findsOneWidget);
+  });
+
+  testWidgets('Experience Save shows error SnackBar on other failures', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(buildApp(createStatus: 400));
+    await openCard(tester, 'Tambah Pengalaman');
+    await fillExperienceForm(tester);
+    await tapSave(tester);
+    expect(find.text('Gagal menyimpan pengalaman (400).'), findsOneWidget);
+    expect(find.text('Add Experience Form'), findsOneWidget);
+  });
+
+  testWidgets('Experience Lihat Daftar opens the refreshed list', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(buildApp());
+    await openCard(tester, 'Tambah Pengalaman');
+    await fillExperienceForm(tester);
+    await tapSave(tester);
+    expect(find.text('Pengalaman berhasil ditambahkan!'), findsOneWidget);
+
+    await tester.tap(find.text('Lihat Daftar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Experiences'), findsOneWidget);
+    expect(find.text('Asisten Dosen DDP1'), findsOneWidget);
+  });
+
   testWidgets('Save sends the project with the token, revoked token logs out', (
     WidgetTester tester,
   ) async {
@@ -535,6 +632,32 @@ void main() {
     });
   });
 
+  test('Experience JSON keeps category key, null dates, no read-only', () {
+    final experience = Experience.fromJson({
+      'id': 'abc',
+      'title': 'Asdos',
+      'organization': null,
+      'description': 'Lab',
+      'category': 'internship',
+      'category_display': 'Internship',
+      'thumbnail': null,
+      'started_at': '2026-09-01',
+      'ended_at': null,
+    });
+    expect(experience.id, 'abc');
+    expect(experience.organization, '');
+    expect(experience.categoryDisplay, 'Internship');
+    expect(experience.toJson(), {
+      'title': 'Asdos',
+      'organization': '',
+      'description': 'Lab',
+      'category': 'internship',
+      'thumbnail': null,
+      'started_at': '2026-09-01',
+      'ended_at': null,
+    });
+  });
+
   test('validateOptionalUrl accepts empty and valid http(s) URLs only', () {
     for (final ok in [
       null,
@@ -570,6 +693,23 @@ Future<void> tapSave(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+// Isi field wajib form pengalaman (kategori default full-time).
+Future<void> fillExperienceForm(WidgetTester tester) async {
+  await tester.enterText(
+    find.widgetWithText(TextFormField, 'Judul Pengalaman'),
+    ' Asisten Dosen DDP1 ',
+  );
+  await tester.enterText(
+    find.widgetWithText(TextFormField, 'Deskripsi Pengalaman'),
+    'Mengajar lab',
+  );
+  await pickDay(
+    tester,
+    find.widgetWithText(TextFormField, 'Tanggal Mulai'),
+    10,
+  );
+}
+
 // Date picker terbuka di bulan berjalan, jadi cukup pilih nomor hari.
 Future<void> pickDay(WidgetTester tester, Finder field, int day) async {
   await tester.ensureVisible(field);
@@ -592,6 +732,7 @@ Widget buildApp({
   List<http.Request>? log,
   List<Map<String, dynamic>>? projects,
   List<Map<String, dynamic>>? achievements,
+  List<Map<String, dynamic>>? experiences,
   int listStatus = 200,
   int createStatus = 201,
   int loginStatus = 200,
@@ -629,6 +770,27 @@ Widget buildApp({
                   'awarded_at': '2026-11-15',
                   'certificate': 'https://example.com/cert.pdf',
                   'star_count': 0,
+                },
+              ],
+        ),
+        listStatus,
+      );
+    }
+    if (request.method == 'GET' && path == '/api/v1/experiences/') {
+      return http.Response(
+        jsonEncode(
+          experiences ??
+              [
+                {
+                  'id': '1',
+                  'title': 'Asisten Dosen DDP1',
+                  'organization': 'Fakultas Ilmu Komputer',
+                  'description': 'Mengajar lab DDP1',
+                  'category': 'part-time',
+                  'category_display': 'Part-time',
+                  'thumbnail': null,
+                  'started_at': '2026-09-01',
+                  'ended_at': null,
                 },
               ],
         ),
