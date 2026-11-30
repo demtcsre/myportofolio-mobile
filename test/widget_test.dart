@@ -363,6 +363,40 @@ void main() {
     expect(find.text('Retry'), findsOneWidget);
   });
 
+  testWidgets('Lihat Pencapaian lists achievements publicly and opens detail', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(buildApp(token: null));
+    await openCard(tester, 'Lihat Pencapaian');
+    expect(find.text('Juara 1 CTF'), findsOneWidget);
+    expect(find.text('CSUI · 2026-11-15'), findsOneWidget);
+
+    await tester.tap(find.text('Juara 1 CTF'));
+    await tester.pumpAndSettle();
+    expect(find.text('Penyelenggara: CSUI'), findsOneWidget);
+    expect(find.text('Tanggal Diraih: 2026-11-15'), findsOneWidget);
+    expect(
+      find.text('Sertifikat: https://example.com/cert.pdf'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Achievement list shows empty message', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(buildApp(achievements: []));
+    await openCard(tester, 'Lihat Pencapaian');
+    expect(find.text('No achievements found.'), findsOneWidget);
+  });
+
+  testWidgets('Achievement list shows retry when the API fails', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(buildApp(listStatus: 500));
+    await openCard(tester, 'Lihat Pencapaian');
+    expect(find.text('Retry'), findsOneWidget);
+  });
+
   testWidgets('Save sends the project with the token, revoked token logs out', (
     WidgetTester tester,
   ) async {
@@ -499,6 +533,7 @@ Widget buildApp({
   String? token = 'test-token',
   List<http.Request>? log,
   List<Map<String, dynamic>>? projects,
+  List<Map<String, dynamic>>? achievements,
   int listStatus = 200,
   int createStatus = 201,
   int loginStatus = 200,
@@ -517,6 +552,24 @@ Widget buildApp({
                   'url': 'https://github.com/example',
                   'description': 'A/D CTF tool',
                   'order': 0,
+                  'star_count': 0,
+                },
+              ],
+        ),
+        listStatus,
+      );
+    }
+    if (request.method == 'GET' && path == '/api/v1/achievements/') {
+      return http.Response(
+        jsonEncode(
+          achievements ??
+              [
+                {
+                  'id': '1',
+                  'title': 'Juara 1 CTF',
+                  'organizer': 'CSUI',
+                  'awarded_at': '2026-11-15',
+                  'certificate': 'https://example.com/cert.pdf',
                   'star_count': 0,
                 },
               ],

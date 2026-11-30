@@ -13,6 +13,7 @@ class MyHomePage extends StatelessWidget {
     ItemHomepage("Lihat Proyek", Icons.folder, Colors.blue),
     ItemHomepage("Tambah Proyek", Icons.add_circle, Colors.green),
     ItemHomepage("Tambah Pengalaman", Icons.work, Colors.orange),
+    ItemHomepage("Lihat Pencapaian", Icons.military_tech, Colors.teal),
     ItemHomepage("Tambah Pencapaian", Icons.emoji_events, Colors.purple),
     ItemHomepage("Logout", Icons.logout, Colors.red),
   ];
@@ -33,7 +34,7 @@ class MyHomePage extends StatelessWidget {
       // Drawer menu untuk navigasi antarhalaman.
       drawer: const LeftDrawer(),
       // Body halaman utama dengan padding di sekelilingnya; bisa di-scroll
-      // agar lima kartu tidak meluap di layar pendek atau lebar.
+      // agar enam kartu tidak meluap di layar pendek atau lebar.
       body: SingleChildScrollView(
         child: Padding(
           padding: const EdgeInsets.all(16.0),
