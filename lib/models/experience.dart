@@ -27,11 +27,11 @@ class Experience {
   final String title;
   @JsonKey(defaultValue: '')
   final String organization;
-  // DateField DRF hanya menerima "YYYY-MM-DD", bukan ISO datetime lengkap.
   final String description;
   @JsonKey(defaultValue: 'full-time')
   final String category;
   final String? thumbnail;
+  // DateField DRF hanya menerima "YYYY-MM-DD", bukan ISO datetime lengkap.
   @JsonKey(toJson: _dateToJson)
   final DateTime startedAt;
   @JsonKey(toJson: _dateToJsonOrNull)
