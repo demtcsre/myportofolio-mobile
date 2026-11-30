@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 import 'package:myportofolio_mobile/main.dart';
+import 'package:myportofolio_mobile/models/achievement.dart';
 import 'package:myportofolio_mobile/models/project.dart';
 import 'package:myportofolio_mobile/services/api_client.dart';
 import 'package:myportofolio_mobile/validators.dart';
@@ -420,6 +421,25 @@ void main() {
       'url': '',
       'description': 'B',
       'order': 0,
+    });
+  });
+
+  test('Achievement JSON sends date only, null certificate, no id', () {
+    final achievement = Achievement.fromJson({
+      'id': 'abc',
+      'title': 'Juara 1',
+      'organizer': null,
+      'awarded_at': '2026-11-15',
+      'certificate': null,
+      'star_count': 2,
+    });
+    expect(achievement.id, 'abc');
+    expect(achievement.organizer, '');
+    expect(achievement.toJson(), {
+      'title': 'Juara 1',
+      'organizer': '',
+      'awarded_at': '2026-11-15',
+      'certificate': null,
     });
   });
 
