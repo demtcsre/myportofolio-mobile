@@ -2,9 +2,7 @@ import 'package:json_annotation/json_annotation.dart';
 
 part 'experience.g.dart';
 
-/// Portfolio Experience synchronized with `ExperienceSerializer` in Django.
-///
-/// Read-only star fields from the API are ignored.
+/// Portfolio experience synchronized with `ExperienceSerializer` in Django.
 @JsonSerializable(fieldRename: FieldRename.snake)
 class Experience {
   const Experience({
@@ -13,6 +11,7 @@ class Experience {
     required this.description,
     required this.category,
     this.organization = '',
+    this.categoryDisplay = '',
     this.thumbnail,
     this.endedAt,
     this.id,
@@ -28,8 +27,13 @@ class Experience {
   @JsonKey(defaultValue: '')
   final String organization;
   final String description;
+  // Key pilihan (misalnya "full-time"), bukan labelnya.
   @JsonKey(defaultValue: 'full-time')
   final String category;
+  // Label kategori dari server (read-only), tidak dikirim saat POST.
+  @JsonKey(includeToJson: false, defaultValue: '')
+  final String categoryDisplay;
+  // URLField null=True: kosong dikirim sebagai null, bukan "".
   final String? thumbnail;
   // DateField DRF hanya menerima "YYYY-MM-DD", bukan ISO datetime lengkap.
   @JsonKey(toJson: _dateToJson)
@@ -41,4 +45,6 @@ class Experience {
 }
 
 String _dateToJson(DateTime date) => date.toIso8601String().substring(0, 10);
-String? _dateToJsonOrNull(DateTime? d) => d == null ? null : _dateToJson(d);
+
+String? _dateToJsonOrNull(DateTime? date) =>
+    date == null ? null : _dateToJson(date);

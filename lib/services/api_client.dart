@@ -105,7 +105,7 @@ class ApiClient {
         .toList();
   }
 
-  Future<Experience> createExperiences(
+  Future<Experience> createExperience(
     Experience experience, {
     required String token,
   }) async {
