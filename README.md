@@ -55,7 +55,7 @@ Tidak menggunakan AI untuk Tugas Individu 7
 - Refactor validator extract url agar dapat digunakan banyak form
 
 #### AI Disclosure
-Model AI: Claude Code Opus 5 High effort
+Model AI: Claude Code Opus 5 High Effort
 
 AI Chat Session Link: https://claude.ai/code/cshk_015m9jBAhkVQ9Vm2p8n3ZZCGTmc9p5UrVUNX3kbuAru7x3
 
@@ -83,7 +83,7 @@ Tidak ada
 - Widget test dengan `MockClient` untuk daftar, detail, POST, dan penanganan 401
 
 #### AI Disclosure
-Model AI: Claude Code Opus 5.5
+Model AI: Claude Code Opus 5.5 Medium Effort
 
 AI Chat Session Link: https://claude.ai/code/session_015m9jB9dEb3ezfVqriHK82D
 
