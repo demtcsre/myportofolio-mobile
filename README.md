@@ -1,3 +1,5 @@
+[![CI](https://github.com/demtcsre/myportofolio-mobile/actions/workflows/main.yaml/badge.svg)](https://github.com/demtcsre/myportofolio-mobile/actions/workflows/main.yaml)
+
 # Identitas
 - Nama    : Ahmad Rizki Daffaa
 - NPM     : 2506543640
@@ -5,6 +7,25 @@
 
 ## Deskripsi Proyek
 Aplikasi mobile berbasis flutter berisi laman portofolio pribadi untuk mata kuliah Pemrograman Berbasis Platform (PBP).
+
+## Setup
+Backend Django: https://github.com/demtcsre/myportofolio (deploy: http://ahmad-rizki53-myportofolio.pws.cs.ui.ac.id, API di `/api/v1/`).
+
+1. Jalankan backend Django secara lokal (`python manage.py runserver`) atau pakai URL deploy di atas.
+2. Pasang dependency dan buat berkas `*.g.dart` (tidak ikut di-commit):
+   ```
+   flutter pub get
+   dart run build_runner build --delete-conflicting-outputs
+   ```
+3. Jalankan aplikasi. `API_BASE_URL` default `http://10.0.2.2:8000` (host PC dari emulator Android):
+   ```
+   flutter run
+   flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8000
+   flutter run --dart-define=API_BASE_URL=http://ahmad-rizki53-myportofolio.pws.cs.ui.ac.id
+   ```
+4. Cek kualitas kode: `dart format --output=none --set-exit-if-changed lib test`, `flutter analyze`, `flutter test`.
+
+Daftar Project dan Achievement bisa dilihat tanpa login. Menambah entri butuh login akun pemilik portofolio (superuser Django), karena backend hanya mengizinkan pemilik menulis.
 
 ### Tugas 7
 
@@ -49,3 +70,31 @@ Membantu membuat rencana pengerjaan Tugas Individu 8 dan mengerjakan rencana ter
 
 #### Perbaikan Manual
 Tidak ada
+
+### Assignment 9
+
+
+#### Progres
+- Melanjutkan proyek Flutter `myportofolio_mobile` dari tutorial 10
+- Model `Achievement` dengan `@JsonSerializable(fieldRename: FieldRename.snake)` sesuai `AchievementSerializer`
+- `ApiClient.getAchievements()` (GET publik) dan `ApiClient.createAchievement()` (POST dengan `Authorization: Token <key>`)
+- Halaman daftar dan detail pencapaian, terhubung ke kartu "Lihat Pencapaian" dan drawer
+- Form pencapaian meminta login lewat `ensureLoggedIn` dan mengirim POST ke `/api/v1/achievements/`. Token yang ditolak (401) menghapus sesi lalu membuka login lagi
+- Widget test dengan `MockClient` untuk daftar, detail, POST, dan penanganan 401
+
+#### AI Disclosure
+Model AI: Claude Code Opus 5.5
+
+AI Chat Session Link: https://claude.ai/code/session_015m9jB9dEb3ezfVqriHK82D
+
+#### Pertanyaan Reflektif
+1. Kelas model membuat nama field dan tipenya diperiksa compiler, sedangkan `Map<String, dynamic>` mentah baru ketahuan salah saat server menolak request. `fieldRename: FieldRename.snake` mengubah `awardedAt` di Dart menjadi `awarded_at` di JSON secara otomatis, jadi tidak ada typo kunci seperti `awardedAt` yang dikirim ke DRF. `@JsonKey(includeToJson: false)` pada `id` mencegah UUID ikut dikirim di body POST, karena id dibuat oleh Django. Bug yang dicegah di model `Achievement`: `DateTime` yang di-encode default menjadi `2026-11-15T00:00:00.000`, dan `DateField` DRF menolaknya ("Date has wrong format. Use one of these formats instead: YYYY-MM-DD"). Dengan `@JsonKey(toJson: _dateToJson)` format tanggal diatur di satu tempat, bukan di setiap widget yang mengirim data.
+2. `build()` bisa dipanggil berkali-kali (setState, rotasi layar, keyboard muncul, perubahan Provider). Jika Future dibuat di dalam `build()`, setiap rebuild mengirim request HTTP baru dan `FutureBuilder` kembali ke state loading, sehingga daftar berkedip dan request berlipat. `initState()` hanya dipanggil sekali, jadi Future disimpan di state dan hanya diganti saat pull-to-refresh atau Retry. `ApiClient` melempar `ApiException` karena `null` tidak membawa informasi apa pun: pemanggil tidak bisa membedakan 401 (token dicabut, harus login ulang), 403 (bukan pemilik), 400 (validasi), atau server mati. Exception juga tidak bisa diabaikan diam-diam seperti `null`; `FutureBuilder` langsung masuk `snapshot.hasError`, dan form bisa memakai `on ApiException catch (e)` lalu memeriksa `e.statusCode`.
+3. `SessionAuthentication` menyimpan login di cookie `sessionid` yang otomatis dikirim browser, sehingga setiap request tulis wajib membawa token CSRF untuk mencegah situs lain memakai cookie tersebut. `TokenAuthentication` memakai header `Authorization: Token <key>` yang ditambahkan aplikasi secara eksplisit. Aplikasi Flutter tidak punya cookie jar browser dan tidak memuat halaman Django untuk mendapat `csrftoken`, sehingga token lebih sederhana dan tidak butuh CSRF (header tidak bisa ditambahkan otomatis oleh situs lain). `SessionAuthentication` tetap aktif karena halaman web Django (AJAX Tutorial 05 dan halaman API Tutorial 07) memakai sesi login browser. DRF mencoba tiap kelas autentikasi berurutan, jadi web dan mobile bisa memakai endpoint `/api/v1/` yang sama.
+4. Job `build` memanggil reusable workflow `very_good_workflows/flutter_package.yml`. Di balik layar workflow ini memasang Flutter, menjalankan `flutter pub get`, menjalankan perintah `setup` (di sini `build_runner`), lalu memeriksa format dengan `dart format --set-exit-if-changed`, menjalankan `flutter analyze`, menjalankan `flutter test --coverage`, dan memeriksa batas coverage minimum. Job `build_apk` hanya berjalan jika `build` lulus (`needs: build`). Job ini membuat ulang `*.g.dart`, menjalankan `flutter build apk --release`, lalu mengunggah `app-release.apk` sebagai artefak `app-release-apk` yang bisa diunduh dari halaman Actions. `*.g.dart` di-ignore karena berkas itu hasil generasi dari kode sumber. Jika ikut di-commit, berkas bisa basi saat model diubah tanpa menjalankan `build_runner`, dan diff jadi penuh kode yang tidak ditulis tangan. CI membuat ulang berkas tersebut dari sumbernya di setiap run, sehingga yang dianalisis dan dibangun selalu cocok dengan model terbaru.
+
+#### Penggunaan AI
+Membantu menganalisis kondisi repositori terhadap checklist Tugas Individu 9, mengintegrasikan bagian Achievement (model, ApiClient, layar daftar/detail, form terautentikasi, test), serta menyusun README.
+
+#### Perbaikan Manual
+Integrasi bagian Experience dikerjakan sendiri dengan pola yang sama.
