@@ -25,7 +25,7 @@ Backend Django: https://github.com/demtcsre/myportofolio (deploy: http://ahmad-r
    ```
 4. Cek kualitas kode: `dart format --output=none --set-exit-if-changed lib test`, `flutter analyze`, `flutter test`.
 
-Daftar Project dan Achievement bisa dilihat tanpa login. Menambah entri butuh login akun pemilik portofolio (superuser Django), karena backend hanya mengizinkan pemilik menulis.
+Daftar Project, Achievement, dan Experience bisa dilihat tanpa login. Menambah entri butuh login akun pemilik portofolio (superuser Django), karena backend hanya mengizinkan pemilik menulis.
 
 ### Tugas 7
 
@@ -76,11 +76,12 @@ Tidak ada
 
 #### Progres
 - Melanjutkan proyek Flutter `myportofolio_mobile` dari tutorial 10
-- Model `Achievement` dengan `@JsonSerializable(fieldRename: FieldRename.snake)` sesuai `AchievementSerializer`
-- `ApiClient.getAchievements()` (GET publik) dan `ApiClient.createAchievement()` (POST dengan `Authorization: Token <key>`)
-- Halaman daftar dan detail pencapaian, terhubung ke kartu "Lihat Pencapaian" dan drawer
-- Form pencapaian meminta login lewat `ensureLoggedIn` dan mengirim POST ke `/api/v1/achievements/`. Token yang ditolak (401) menghapus sesi lalu membuka login lagi
-- Widget test dengan `MockClient` untuk daftar, detail, POST, dan penanganan 401
+- Model `Achievement` dan `Experience` dengan `@JsonSerializable(fieldRename: FieldRename.snake)` sesuai `AchievementSerializer` dan `ExperienceSerializer`. Tanggal dikirim sebagai `YYYY-MM-DD`, URL opsional yang kosong dikirim `null`, dan field read-only (`id`, `category_display`) tidak ikut dikirim
+- `ApiClient.getAchievements()`/`getExperiences()` (GET publik) dan `createAchievement()`/`createExperience()` (POST dengan `Authorization: Token <key>`)
+- Halaman daftar dan detail pencapaian serta pengalaman, terhubung ke kartu "Lihat Pencapaian"/"Lihat Pengalaman" dan drawer
+- Form pencapaian dan pengalaman meminta login lewat `ensureLoggedIn` lalu mengirim POST ke API. Token yang ditolak (401) menghapus sesi lalu membuka login lagi, error lain ditampilkan lewat SnackBar
+- Logika token ditolak dipusatkan di `ApiException.isTokenRejected`, dan `project_card.dart` diganti nama menjadi `item_card.dart` karena berisi kartu semua bagian
+- Widget test dengan `MockClient` untuk daftar, detail, POST, dan penanganan 401 pada Achievement dan Experience
 
 #### AI Disclosure
 Model AI: Claude Code Opus 5.5 Medium Effort
@@ -94,7 +95,7 @@ AI Chat Session Link: https://claude.ai/code/session_015m9jB9dEb3ezfVqriHK82D
 4. Job `build` memanggil reusable workflow `very_good_workflows/flutter_package.yml`. Di balik layar workflow ini memasang Flutter, menjalankan `flutter pub get`, menjalankan perintah `setup` (di sini `build_runner`), lalu memeriksa format dengan `dart format --set-exit-if-changed`, menjalankan `flutter analyze`, menjalankan `flutter test --coverage`, dan memeriksa batas coverage minimum. Job `build_apk` hanya berjalan jika `build` lulus (`needs: build`). Job ini membuat ulang `*.g.dart`, menjalankan `flutter build apk --release`, lalu mengunggah `app-release.apk` sebagai artefak `app-release-apk` yang bisa diunduh dari halaman Actions. `*.g.dart` di-ignore karena berkas itu hasil generasi dari kode sumber. Jika ikut di-commit, berkas bisa basi saat model diubah tanpa menjalankan `build_runner`, dan diff jadi penuh kode yang tidak ditulis tangan. CI membuat ulang berkas tersebut dari sumbernya di setiap run, sehingga yang dianalisis dan dibangun selalu cocok dengan model terbaru.
 
 #### Penggunaan AI
-Membantu menganalisis kondisi repositori terhadap checklist Tugas Individu 9, mengintegrasikan bagian Achievement (model, ApiClient, layar daftar/detail, form terautentikasi, test), serta menyusun README.
+Membantu menganalisis kondisi repositori terhadap checklist Tugas Individu 9, mengintegrasikan bagian Achievement (model, ApiClient, layar daftar/detail, form terautentikasi, test), menyusun README, memberi panduan dan review untuk bagian Experience, menulis test Experience, serta menguji aplikasi end-to-end terhadap server Django lokal.
 
 #### Perbaikan Manual
-Integrasi bagian Experience dikerjakan sendiri dengan pola yang sama.
+Bagian Experience dikerjakan sendiri dengan meniru pola Achievement (model, ApiClient, layar daftar/detail, kartu menu, drawer), lalu di-review AI. Beberapa kesalahan dari review diperbaiki: berkas model belum diformat sehingga CI gagal di tahap format, layar detail masih berisi field Achievement hasil salin-tempel, dan kartu "Lihat Pengalaman" sempat membuka daftar Project.
